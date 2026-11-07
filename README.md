@@ -172,6 +172,7 @@ Settings live on the plugin's entry in the `plugins` array of
 | `qrDecode` | `true` | decode QR codes with `zbarimg` on captured images |
 | `ocr` | `true` | OCR captured images with `tesseract` (skipped automatically if not installed) |
 | `ocrLang` | `"eng"` | tesseract language(s), e.g. `"deu"` or `"eng+deu"` — install packs with `omarchy pkg add tesseract-data-deu` |
+| `enterCopies` | `false` | `true` swaps the keys: `Enter` copies only, `Shift+Enter` pastes (double click follows `Enter`) |
 
 History lives in `~/.local/state/omarchy/clipboard-history-rich.json`; image
 blobs are content-addressed under `~/.local/state/omarchy/clipboard-images/`.
@@ -190,7 +191,6 @@ blobs are content-addressed under `~/.local/state/omarchy/clipboard-images/`.
 
 ## Roadmap / ideas
 
-- `autoPaste` mode swap: Enter = copy-only, Shift+Enter = paste (walker-style)
 - OCR language auto-detect / confidence thresholds
 - Small bar widget: last-copied item + paused indicator
 - Snippet editing: edit a pinned entry's content in place

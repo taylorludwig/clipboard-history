@@ -208,7 +208,8 @@ function parseSettings(raw, pluginId) {
     maxRows: 200,
     qrDecode: true,
     ocr: true,
-    ocrLang: "eng"
+    ocrLang: "eng",
+    enterCopies: false
   }
   var config = null
   try { config = JSON.parse(String(raw || "{}")) } catch (e) { return out }
@@ -229,6 +230,7 @@ function parseSettings(raw, pluginId) {
     if (typeof entry.qrDecode === "boolean") out.qrDecode = entry.qrDecode
     if (typeof entry.ocr === "boolean") out.ocr = entry.ocr
     if (typeof entry.ocrLang === "string" && entry.ocrLang) out.ocrLang = entry.ocrLang
+    if (typeof entry.enterCopies === "boolean") out.enterCopies = entry.enterCopies
 
     break
   }

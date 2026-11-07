@@ -32,6 +32,7 @@ Item {
   property bool qrDecode: true
   property bool ocr: true
   property string ocrLang: "eng"
+  property bool enterCopies: false
   property bool paused: false
   property var typeCache: ({}) // id → derived type, memoized
 
@@ -256,6 +257,13 @@ Item {
     Quickshell.execDetached([root.pluginDir + "/paste-entry.sh", result.row.entry.id])
   }
 
+  // What Enter (and a double click) does: paste, or copy only when
+  // the enterCopies setting is on.
+  function activateResult(result) {
+    if (root.enterCopies) root.copyResult(result)
+    else root.pasteResult(result)
+  }
+
   function copyResult(result) {
     if (!result) return
     root.close()
@@ -405,6 +413,7 @@ Item {
     root.qrDecode = s.qrDecode
     root.ocr = s.ocr
     root.ocrLang = s.ocrLang
+    root.enterCopies = s.enterCopies
     // The watchers read qr/ocr settings from the environment — restart them
     // so changes take effect without a shell reload.
     if (needsWatchRestart && watchProc.running) {
@@ -580,9 +589,10 @@ Item {
             root.copyText(root.textContent(root.currentResult))
             event.accepted = true
           } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            if (event.modifiers & Qt.ShiftModifier) root.copyResult(root.currentResult)
-            else if (event.modifiers & Qt.AltModifier) root.openResult(root.currentResult)
-            else root.pasteResult(root.currentResult)
+            if (event.modifiers & Qt.AltModifier) root.openResult(root.currentResult)
+            else if (!(event.modifiers & Qt.ShiftModifier)) root.activateResult(root.currentResult)
+            else if (root.enterCopies) root.pasteResult(root.currentResult)
+            else root.copyResult(root.currentResult)
             event.accepted = true
           } else if (event.text && event.text.length === 1 && event.text.charCodeAt(0) >= 32 && event.text.charCodeAt(0) !== 127) {
             root.setFilter(root.filterText + event.text)
@@ -921,9 +931,9 @@ Item {
                 onClicked: function(mouse) {
                   root.cursorActive = true
                   root.selectedIndex = row.index
-                  if (mouse.clickCount === 2) root.pasteResult(root.currentResult)
+                  if (mouse.clickCount === 2) root.activateResult(root.currentResult)
                 }
-                onDoubleClicked: root.pasteResult(root.currentResult)
+                onDoubleClicked: root.activateResult(root.currentResult)
               }
             }
           }
@@ -990,8 +1000,8 @@ Item {
           Repeater {
             model: [
               { keys: "ctrl+n/p", hint: "navigate" },
-              { keys: "enter", hint: "paste" },
-              { keys: "shift+enter", hint: "copy" },
+              { keys: "enter", hint: root.enterCopies ? "copy" : "paste" },
+              { keys: "shift+enter", hint: root.enterCopies ? "paste" : "copy" },
               { keys: "ctrl+o", hint: "open" },
               { keys: "ctrl+shift+c", hint: "copy text" },
               { keys: "tab", hint: "pin" },
