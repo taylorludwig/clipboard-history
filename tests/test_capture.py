@@ -54,3 +54,16 @@ assert tracemalloc.get_traced_memory()[1] < 1024 * 1024
 
     def test_empty_input_still_probes(self):
         self.finish(self.helper(subprocess.DEVNULL), b"probed\n")
+
+
+class RichTypeTests(unittest.TestCase):
+    def test_rich_types_keeps_only_extra_mimes(self):
+        import capture
+        types = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING",
+                 "text/html", "chromium/x-web-custom-data", "image/png",
+                 "text/uri-list", "text/html"]
+        self.assertEqual(capture.rich_types(types), ["text/html", "chromium/x-web-custom-data"])
+
+
+if __name__ == "__main__":
+    unittest.main()

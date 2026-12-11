@@ -40,6 +40,11 @@ function normalize(value, now) {
     var text = String(value.text || "")
     if (!text.trim()) return null
     out = { type: "text", text: text }
+    // Side file with the clip's other types (text/html etc.), see capture.py.
+    if (value.rich) {
+      out.rich = String(value.rich)
+      if (Array.isArray(value.richTypes)) out.richTypes = value.richTypes.map(String)
+    }
   } else if (type === "image") {
     var path = String(value.path || "")
     if (!path) return null
@@ -113,6 +118,19 @@ function addEntry(history, entry, now) {
     next.push(existing)
   }
   return next
+}
+
+// Unique rich side-file paths the history refers to. The caller compares
+// this before and after a change and deletes files no entry uses any more.
+function richPaths(history) {
+  var values = Array.isArray(history) ? history : []
+  var seen = {}
+  var out = []
+  for (var i = 0; i < values.length; i++) {
+    var p = values[i] && values[i].rich
+    if (p && !seen[p]) { seen[p] = true; out.push(p) }
+  }
+  return out
 }
 
 function findById(history, id) {

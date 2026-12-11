@@ -121,6 +121,7 @@ Item {
 
   function loadHistory(raw) {
     root.history = Store.parseHistory(raw, Math.floor(Date.now() / 1000))
+    root.richRefs = Store.richPaths(root.history)
     root.typeCache = {}
     root.applyRetentionPolicy()
     root.checkDeps()
@@ -134,6 +135,19 @@ Item {
     historyFile.setText(JSON.stringify(root.history, null, 1) + "\n")
     var paths = pruned.droppedImagePaths.concat(aged.droppedImagePaths)
     if (paths.length > 0) queueGc(paths)
+    root.gcRich()
+  }
+
+  // Rich side files (see capture.py) are content-addressed and can be shared
+  // by entries, so delete one only when no entry refers to it any more.
+  property var richRefs: []
+  function gcRich() {
+    var now = Store.richPaths(root.history)
+    var keep = {}
+    for (var i = 0; i < now.length; i++) keep[now[i]] = true
+    var orphans = root.richRefs.filter(function(p) { return !keep[p] })
+    root.richRefs = now
+    if (orphans.length > 0) queueGc(orphans)
   }
 
   // Full retention pass, run when history loads and when settings change.
@@ -160,10 +174,15 @@ Item {
   }
 
   function addClipboardJson(line) {
-    if (root.paused) return
     var entry = null
     try { entry = JSON.parse(String(line || "")) } catch (e) { return }
     if (!entry) return
+    if (root.paused) {
+      // capture.py already wrote the rich side file; drop it unless a kept
+      // entry shares it.
+      if (entry.rich && root.richRefs.indexOf(String(entry.rich)) === -1) queueGc([String(entry.rich)])
+      return
+    }
     root.history = Store.addEntry(root.history, entry, Math.floor(Date.now() / 1000))
     root.saveHistory()
     if (root.opened) root.rebuild()

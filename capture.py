@@ -5,9 +5,14 @@ Invoked by `wl-paste --watch` (payload on stdin is ignored — we probe
 ourselves so a single watcher covers every mime) or with no args to snapshot
 the current clipboard. Emits exactly one JSON line per capture:
 
-  {"type":"text","text":...,"ts":...,"bytes":...,"app":...}
+  {"type":"text","text":...,"ts":...,"bytes":...,"app":...,"rich":...,"richTypes":[...]}
   {"type":"image","mime":...,"path":...,"w":...,"h":...,"bytes":...,"ts":...,"app":...}
   {"type":"files","paths":[...],"bytes":...,"ts":...,"app":...}
+
+A text clip that also carries other types (text/html from a browser or Slack,
+rich text, Chromium's custom data) keeps them in a side file under
+clipboard-rich/, so paste-entry.sh can offer them again and a pasted link
+stays a link.
 
 Sensitive clips (x-kde-passwordManagerHint / CLIPBOARD_STATE=sensitive) and
 binary payloads are skipped silently.
@@ -18,6 +23,7 @@ dimensions are under a pixel cap, so a hostile or runaway source cannot make
 the plugin buffer an unbounded payload or decode a decompression bomb.
 """
 
+import base64
 import hashlib
 import json
 import os
@@ -34,6 +40,7 @@ STATE_DIR = os.path.join(
     os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")), "omarchy"
 )
 IMAGE_DIR = os.path.join(STATE_DIR, "clipboard-images")
+RICH_DIR = os.path.join(STATE_DIR, "clipboard-rich")
 
 IMAGE_MIMES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/tiff"]
 IMAGE_EXT = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp",
@@ -52,6 +59,9 @@ def _env_int(name, default):
 # never holds a partial clip. Overridable per environment.
 MAX_IMAGE_BYTES = _env_int("CLIPBOARD_MAX_IMAGE_BYTES", 32 * 1024 * 1024)
 MAX_TEXT_BYTES = _env_int("CLIPBOARD_MAX_TEXT_BYTES", 4 * 1024 * 1024)
+# Total size of the extra types kept with one text clip. Over the cap, the
+# clip is still recorded, as plain text only.
+MAX_RICH_BYTES = _env_int("CLIPBOARD_MAX_RICH_BYTES", 4 * 1024 * 1024)
 # QR decoding and OCR decode the full bitmap; skip them above this many
 # pixels (the image is still recorded and previewed by Qt, which has its own
 # allocation limits).
@@ -330,6 +340,52 @@ def capture_uri_list(types, app):
     return True
 
 
+def rich_types(types):
+    """The offered types worth keeping next to the plain text: real MIME
+    types (X11 atoms like UTF8_STRING have no slash) that are not plain
+    text, images or file lists."""
+    out = []
+    for t in types:
+        base = t.split(";", 1)[0].strip().lower()
+        if "/" not in t or base == "text/plain" or base == "text/uri-list":
+            continue
+        if base.startswith("image/") or t in out:
+            continue
+        out.append(t)
+    return out
+
+
+def capture_rich(types):
+    """Read the extra types and store them in one content-addressed JSON file
+    ({mime: base64}). Returns (path, [mimes]) or (None, [])."""
+    payload = {}
+    total = 0
+    for mime in rich_types(types):
+        data = read_clipboard(mime, MAX_RICH_BYTES - total)
+        if not data:
+            continue
+        total += len(data)
+        payload[mime] = base64.b64encode(data).decode("ascii")
+    if not payload:
+        return None, []
+    blob = json.dumps(payload, sort_keys=True).encode("utf-8")
+    os.makedirs(RICH_DIR, exist_ok=True)
+    path = os.path.join(RICH_DIR, hashlib.sha256(blob).hexdigest() + ".json")
+    if not os.path.exists(path):
+        fd, tmp = tempfile.mkstemp(dir=RICH_DIR)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(blob)
+            os.replace(tmp, path)
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            return None, []
+    return path, sorted(payload)
+
+
 def capture_text(types, app):
     mime = next((m for m in TEXT_TYPES if m in types), None)
     if not mime:
@@ -340,7 +396,12 @@ def capture_text(types, app):
     text = decode_text(data)
     if text is None or not text.strip():
         return
-    emit({"type": "text", "text": text, "bytes": len(data), "app": app})
+    entry = {"type": "text", "text": text, "bytes": len(data), "app": app}
+    rich, kinds = capture_rich(types)
+    if rich:
+        entry["rich"] = rich
+        entry["richTypes"] = kinds
+    emit(entry)
 
 
 def drain_stdin(timeout=READ_TIMEOUT):

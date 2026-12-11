@@ -85,6 +85,15 @@ window). Optional: `zbar` (QR decoding) and `tesseract` (OCR search) — without
 them the picker still works and shows the `omarchy pkg add …` command to add them.
 No sudo or pkexec is required by the plugin itself.
 
+Rich text: when a text clip also carries other types (a link copied in Slack or
+a browser comes with `text/html`), they are kept in
+`~/.local/state/omarchy/clipboard-rich/` and offered again when the entry is
+pasted from history, so the link stays a link. `wl-copy` can offer only one type,
+so this uses a small helper, `rich-copy.c`, that the plugin compiles on first use
+into `~/.cache/alanfortlink.clipboard/` (needs `gcc` and `wayland-scanner`, both
+on a stock Omarchy install). Without them, entries paste as plain text as before.
+The extra types of one clip are capped at 4 MiB (`CLIPBOARD_MAX_RICH_BYTES`).
+
 The clipboard owner is treated as untrusted. Payloads are streamed through a
 capped reader and dropped when they exceed 32 MiB (images) or 4 MiB (text), or
 take longer than 5 s to deliver; QR decoding and OCR only run on images under

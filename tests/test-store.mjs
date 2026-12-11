@@ -187,3 +187,21 @@ test("parseSettings ocr keys", () => {
   assert.equal(s.ocr, false)
   assert.equal(s.ocrLang, "deu")
 })
+
+test("normalize keeps rich side file on text entries", () => {
+  const e = Store.normalize({ type: "text", text: "a link", rich: "/r/x.json", richTypes: ["text/html"] })
+  assert.equal(e.rich, "/r/x.json")
+  assert.deepEqual([...e.richTypes], ["text/html"])
+  assert.equal(Store.normalize({ type: "text", text: "plain" }).rich, undefined)
+})
+
+test("richPaths lists each side file once", () => {
+  const h = [
+    { type: "text", text: "a", rich: "/r/1.json" },
+    { type: "text", text: "b" },
+    { type: "text", text: "c", rich: "/r/1.json" },
+    { type: "text", text: "d", rich: "/r/2.json" },
+  ]
+  assert.deepEqual([...Store.richPaths(h)], ["/r/1.json", "/r/2.json"])
+  assert.deepEqual([...Store.richPaths(null)], [])
+})
