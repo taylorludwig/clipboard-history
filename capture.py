@@ -343,13 +343,15 @@ def capture_uri_list(types, app):
 def rich_types(types):
     """The offered types worth keeping next to the plain text: real MIME
     types (X11 atoms like UTF8_STRING have no slash) that are not plain
-    text, images or file lists."""
+    text, images or file lists. Skips pid/<n>: GPUI apps (Zed, Herdr) tag
+    their own copies with it, and when one is offered back the app pastes
+    whatever it copied last instead of the offered text."""
     out = []
     for t in types:
         base = t.split(";", 1)[0].strip().lower()
         if "/" not in t or base == "text/plain" or base == "text/uri-list":
             continue
-        if base.startswith("image/") or t in out:
+        if base.startswith("image/") or base.startswith("pid/") or t in out:
             continue
         out.append(t)
     return out

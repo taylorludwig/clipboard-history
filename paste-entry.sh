@@ -34,7 +34,9 @@ rich_copy_bin() {
 
 # Put a text entry back with every type it was copied with (text/html etc.),
 # so a link copied in Slack pastes as a link. Returns non-zero when the entry
-# has no rich types or the helper is missing.
+# has no rich types or the helper is missing. Leaves out pid/<n>, the marker
+# GPUI apps (Herdr, Zed) put on their own copies: offered back, it makes the
+# app paste its last internal copy instead of this entry.
 copy_rich() {
   local rich bin tmp i=0 mime
   rich=$(jq -r '.rich // empty' <<<"$entry")
@@ -51,7 +53,7 @@ copy_rich() {
     jq -r --arg m "$mime" '.[$m]' "$rich" | base64 -d >"$tmp/$i" || continue
     args+=("$mime" "$tmp/$i")
     i=$((i + 1))
-  done < <(jq -r 'keys[]' "$rich")
+  done < <(jq -r 'keys[] | select(startswith("pid/") | not)' "$rich")
   # rich-copy reads every file before it forks, so the files can go now.
   "$bin" "${args[@]}"
   local rc=$?

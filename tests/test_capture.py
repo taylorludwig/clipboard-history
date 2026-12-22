@@ -61,7 +61,7 @@ class RichTypeTests(unittest.TestCase):
         import capture
         types = ["text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING",
                  "text/html", "chromium/x-web-custom-data", "image/png",
-                 "text/uri-list", "text/html"]
+                 "text/uri-list", "text/html", "pid/17151"]
         self.assertEqual(capture.rich_types(types), ["text/html", "chromium/x-web-custom-data"])
 
 
